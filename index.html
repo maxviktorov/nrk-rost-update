@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Р.О.С.Т. — вход в демо</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100svh;display:grid;place-items:center;background:#f1f1f2;color:#151515;font:16px/1.45 Arial,sans-serif}
+main{width:min(440px,calc(100% - 32px));padding:clamp(24px,6vw,48px);background:#fff}h1{font-size:clamp(30px,5vw,40px);line-height:1.04;letter-spacing:-.04em;margin:12px 0 32px}small{font-size:14px;letter-spacing:.08em}label{display:block;margin-bottom:8px}input,button{width:100%;min-height:46px;font:inherit;border-radius:4px}input{border:1px solid #999;padding:0 12px}button{border:0;background:#c51b2a;color:#fff;cursor:pointer;font-weight:600}button:disabled{opacity:.7}p{min-height:22px;margin:6px 0;color:#981421;font-size:14px}:focus-visible{outline:2px solid #b51927;outline-offset:3px}
+</style></head><body><main><small>Р.О.С.Т.</small><h1>Просмотр демо</h1>
+<form><label for="pw">Пароль</label><input id="pw" type="password" autocomplete="current-password" aria-describedby="msg" required autofocus><p id="msg" role="status" aria-live="polite"></p><button>Открыть демо</button></form>
+<noscript>Для просмотра включите JavaScript.</noscript></main>
+<script>
+(async()=>{
+const salt='mctueGtjAmu7DHD4QFC90w==', slot='rost-demo:'+salt,ttl=4*3600e3;
+const bytes=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
+const field=document.querySelector('input'),form=document.querySelector('form'),btn=document.querySelector('button'),msg=document.querySelector('#msg');
+let payload;
+async function openDemo(raw,expiry){
+  if(!payload){const r=await fetch('./968dc1f8ec67b791ea79.bin');if(!r.ok)throw Error('fetch');payload=new Uint8Array(await r.arrayBuffer());}
+  const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:payload.slice(0,12)},key,payload.slice(12));
+  const html=await new Response(new Blob([plain]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  try{sessionStorage.setItem(slot,JSON.stringify([btoa(String.fromCharCode(...new Uint8Array(raw))),expiry]));}catch{}
+  field.value='';document.open();document.write(html);document.close();
+}
+form.addEventListener('submit',async e=>{
+  e.preventDefault();if(btn.disabled)return;btn.disabled=true;msg.textContent='Открываем…';
+  try{
+    const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(field.value),'PBKDF2',false,['deriveBits']);
+    const raw=await crypto.subtle.deriveBits({name:'PBKDF2',salt:bytes(salt),iterations:600000,hash:'SHA-256'},base,256);
+    await openDemo(raw,Date.now()+ttl);
+  }catch(err){msg.textContent=err.name==='OperationError'?'Неверный пароль. Попробуйте ещё раз.':'Не удалось загрузить демо. Обновите страницу и попробуйте ещё раз.';btn.disabled=false;field.focus();field.select();}
+});
+try{const [key,expiry]=JSON.parse(sessionStorage.getItem(slot));if(expiry>Date.now()&&expiry<=Date.now()+ttl){btn.disabled=true;await openDemo(bytes(key),expiry);}else sessionStorage.removeItem(slot);}catch{btn.disabled=false;}
+})();
+</script></body></html>
